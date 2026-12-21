@@ -93,5 +93,96 @@ document.addEventListener('DOMContentLoaded', ()=>{
   $('#year').textContent = new Date().getFullYear();
   applySettings();
   renderHeroStats();
+  renderServices();
+  initProjects();
   initReveal();
 });
+
+
+function renderServices(){
+  $('#servicesGrid').innerHTML = state.services.map(s=>`
+    <article class="card reveal">
+      <div class="service-icon" aria-hidden="true">${esc(s.icon)}</div>
+      <h3>${esc(s.name)}</h3>
+      <p>${esc(s.desc)}</p>
+      <div class="price-row"><strong>${taka(s.price)}</strong><span>${esc(s.unit)}</span></div>
+      <span class="meta-chip">⏱ ${esc(s.days)}</span>
+      <ul class="includes">${(s.includes||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul>
+      <a class="card-link" href="#book" data-book-service="${esc(s.name)}">Book this service →</a>
+    </article>`).join('');
+  $$('[data-book-service]').forEach(a=>a.addEventListener('click',()=>{
+    const sel = $('#bookService'); if(sel) sel.value = a.dataset.bookService;
+  }));
+  initReveal(); initSpotlight();
+}
+function initSpotlight(){
+  $$('.card').forEach(card=>{
+    if(card.dataset.spot) return; card.dataset.spot = '1';
+    card.addEventListener('pointermove', e=>{
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', ((e.clientX-r.left)/r.width*100)+'%');
+      card.style.setProperty('--my', ((e.clientY-r.top)/r.height*100)+'%');
+    });
+  });
+}
+
+
+let projectFilter = 'All';
+function projectArtStyle(p){
+  const h = Number(p.hue)||28;
+  return `background:linear-gradient(150deg,hsl(${h} 55% 72%),hsl(${h+24} 48% 46%) 70%,hsl(${h+40} 42% 34%))`;
+}
+function renderProjectFilters(){
+  const types = ['All', ...new Set(state.projects.map(p=>p.type))];
+  $('#projectFilters').innerHTML = types.map(t=>
+    `<button type="button" role="tab" class="filter-btn ${t===projectFilter?'active':''}" data-filter="${esc(t)}">${esc(t)}</button>`).join('');
+  $$('#projectFilters .filter-btn').forEach(b=>b.addEventListener('click',()=>{
+    projectFilter = b.dataset.filter; renderProjectFilters(); renderProjects();
+  }));
+}
+function renderProjects(){
+  const q = ($('#projectSearch').value||'').trim().toLowerCase();
+  const list = state.projects.filter(p =>
+    (projectFilter==='All' || p.type===projectFilter) &&
+    (!q || (p.title+' '+p.area+' '+p.type).toLowerCase().includes(q)));
+  $('#projectsGrid').innerHTML = list.map(p=>`
+    <button type="button" class="card project-card reveal visible" data-project="${esc(p.id)}" aria-label="View ${esc(p.title)}">
+      <div class="project-art" style="${projectArtStyle(p)}"><span class="project-type">${esc(p.type)}</span></div>
+      <div class="project-body">
+        <p class="project-area">📍 ${esc(p.area)}, Dhaka</p>
+        <h3>${esc(p.title)}</h3>
+        <p>${esc(p.desc)}</p>
+        <div class="project-facts"><span>${Number(p.size).toLocaleString()} sq ft</span><span>${taka(p.budget)}</span><span>${p.weeks} weeks</span></div>
+      </div>
+    </button>`).join('');
+  $('#projectsEmpty').hidden = list.length > 0;
+  $$('[data-project]').forEach(el=>el.addEventListener('click',()=>openProject(el.dataset.project)));
+  initSpotlight();
+}
+function openProject(id){
+  const p = state.projects.find(x=>x.id===id); if(!p) return;
+  let root = $('#projectModalRoot');
+  if(!root){ root = document.createElement('div'); root.id='projectModalRoot'; document.body.appendChild(root); }
+  root.innerHTML = `
+  <div class="modal-backdrop open" id="projectBackdrop">
+    <div class="modal project-modal" role="dialog" aria-modal="true" aria-label="${esc(p.title)}">
+      <button class="modal-close" id="projectClose" aria-label="Close">✕</button>
+      <div class="project-art" style="${projectArtStyle(p)}"><span class="project-type">${esc(p.type)}</span></div>
+      <p class="project-area">📍 ${esc(p.area)}, Dhaka</p>
+      <h2 style="text-align:left">${esc(p.title)}</h2>
+      <p style="color:var(--ink-2);margin:.6rem 0 1.2rem">${esc(p.desc)} Delivered with fixed quotation, weekly photo updates and a 2-year workmanship warranty.</p>
+      <div class="project-facts" style="border-top:1px dashed var(--line);padding-top:1rem">
+        <span>Size: ${Number(p.size).toLocaleString()} sq ft</span><span>Budget: ${taka(p.budget)}</span><span>Timeline: ${p.weeks} weeks</span>
+      </div>
+      <a class="btn btn-primary" style="width:100%;margin-top:1.4rem;padding:.95rem" href="#book" id="projectBook">I want something like this →</a>
+    </div>
+  </div>`;
+  const close = ()=>{ root.innerHTML=''; };
+  $('#projectClose').addEventListener('click', close);
+  $('#projectBook').addEventListener('click', close);
+  $('#projectBackdrop').addEventListener('click', e=>{ if(e.target.id==='projectBackdrop') close(); });
+}
+function initProjects(){
+  renderProjectFilters(); renderProjects();
+  $('#projectSearch').addEventListener('input', renderProjects);
+}
