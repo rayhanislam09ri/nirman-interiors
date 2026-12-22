@@ -96,6 +96,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
   renderServices();
   initProjects();
   renderEstimator();
+  renderProcess();
+  renderReviews();
   initReveal();
 });
 
@@ -241,4 +243,55 @@ function renderEstimator(){
     update();
   }));
   update();
+}
+
+
+function renderProcess(){
+  const steps = [
+    ['01','Free consultation','Call or book online. We listen first — lifestyle, budget, deadline — then suggest honestly what fits.','Day 1'],
+    ['02','Site visit & measure','We visit your space, measure everything and note light, wiring and plumbing realities.','Day 2–4'],
+    ['03','Design & fixed quote','Layout, 3D views, material board and one fixed written quotation. No hidden lines.','Week 1–2'],
+    ['04','Build & handover','Our own team builds, with weekly photo updates. Deep clean, walkthrough, 2-year warranty.','Week 3+']
+  ];
+  $('#processGrid').innerHTML = steps.map(([n,t,d,when])=>`
+    <article class="step reveal"><div class="step-num">${n}</div><h3>${t}</h3><p>${d}</p><span class="meta-chip">${when}</span></article>`).join('');
+  initReveal();
+}
+
+
+function renderReviews(){
+  const reviews = [
+    ['Our flat finally feels like us — warm, not showroom-cold. They finished four days early and the final bill matched the quote.','Farhana Rahman','Full Home Interior · Dhanmondi'],
+    ['Clients now compliment our office before meetings start. Weekly photo updates meant I never had to chase anyone.','Tanvir Hasan','Office Fit-out · Gulshan'],
+    ['Kitchen ta ekdom perfect. Cooking ekhon moja lage, storage-o onek bereche. Dam ja bolechilo, tai niyeche.','Sharmin Akter','Modular Kitchen · Uttara']
+  ];
+  $('#reviewsGrid').innerHTML = reviews.map(([text,name,meta])=>`
+    <article class="card review-card reveal">
+      <div class="stars" aria-label="5 star rating">★★★★★</div>
+      <blockquote>“${text}”</blockquote>
+      <div class="reviewer"><span class="avatar">${name.split(' ').map(w=>w[0]).join('')}</span>
+      <div><strong>${name}</strong><span>${meta}</span></div></div>
+    </article>`).join('');
+  const team = [['Arif Chowdhury','Principal Architect'],['Nabila Islam','Lead Interior Designer'],['Rashedul Karim','Project Manager'],['Mitu Das','3D Visualiser']];
+  $('#teamBox').innerHTML = `<h3>Meet the studio</h3><div class="team-grid">${team.map(([name,role])=>`
+    <div class="member"><span class="avatar">${name.split(' ').map(w=>w[0]).join('')}</span><strong>${name}</strong><br><span>${role}</span></div>`).join('')}</div>`;
+  const faqs = [
+    ['How much does interior design cost in Dhaka?','Full home interior starts at ৳1,850 per sq ft for Essential finish. A 1,200 sq ft flat typically lands between ৳22–32 lakh depending on finish. Use the estimator above, then we fix the exact number after a free site visit.'],
+    ['Do you charge for the first consultation?','No. First consultation and site visit inside Dhaka are free. You only pay when you approve the design and quotation.'],
+    ['Can I stay in the flat during renovation?','For paint and light renovation, usually yes — we seal work zones and clean daily. For full interior work we recommend staying elsewhere for the dusty middle weeks; we will tell you honestly which applies.'],
+    ['What warranty do I get?','2-year workmanship warranty on everything we build, plus manufacturer warranty on hardware (up to 5 years on kitchen fittings).'],
+    ['Apnara ki Dhaka-r baire kaj koren?','Hya, Chattogram, Sylhet o Khulna-te boro project kori. Choto kajer jonno design-only package niye nijer contractor diye korate paren — amra online-e guide kori.']
+  ];
+  $('#faqList').innerHTML = faqs.map(([q,a])=>`
+    <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false">${q}<span class="chev">+</span></button>
+    <div class="faq-a"><p>${a}</p></div></div>`).join('');
+  $$('.faq-item').forEach(item=>{
+    const btn = $('.faq-q', item), body = $('.faq-a', item);
+    btn.addEventListener('click', ()=>{
+      const open = item.classList.toggle('open');
+      btn.setAttribute('aria-expanded', open);
+      body.style.maxHeight = open ? body.scrollHeight + 'px' : '0';
+    });
+  });
+  initReveal();
 }
