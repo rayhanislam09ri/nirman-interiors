@@ -753,3 +753,97 @@ function bindAdminServices(){
     saveState(); renderAdminShell(); toast('🗑️ Service deleted.');
   }));
 }
+
+
+function adminBookingsHTML(){
+  return `<h3 class="page-title">📅 Consultation Bookings</h3>
+  <div class="panel"><div class="table-wrap"><table>
+    <thead><tr><th>Client</th><th>Service</th><th>Area</th><th>Preferred date</th><th>Note</th><th>Status</th><th></th></tr></thead>
+    <tbody>${state.bookings.map(b=>`<tr>
+      <td><strong>${esc(b.name)}</strong><br><span style="color:var(--muted)">${esc(b.phone)}</span></td>
+      <td>${esc(b.service)}</td><td>${esc(b.area)}</td><td>${esc(b.date)}</td>
+      <td style="max-width:220px">${esc(b.note||'—')}</td>
+      <td><select class="status-select" data-booking-status="${esc(b.id)}" aria-label="Booking status">
+        ${['New','Confirmed','Done','Cancelled'].map(st=>`<option ${b.status===st?'selected':''}>${st}</option>`).join('')}
+      </select></td>
+      <td><button type="button" class="icon-btn danger" data-del-booking="${esc(b.id)}">Delete</button></td>
+    </tr>`).join('') || '<tr><td colspan="7">No bookings yet. Website form theke booking ele ekhane dekhabe.</td></tr>'}
+    </tbody></table></div></div>`;
+}
+function bindAdminBookings(){
+  $$('[data-booking-status]').forEach(sel=>sel.addEventListener('change', ()=>{
+    const b = state.bookings.find(x=>x.id===sel.dataset.bookingStatus);
+    b.status = sel.value; saveState(); renderAdminShell();
+    toast(`📅 ${b.name}-er booking ekhon: ${b.status}`);
+  }));
+  $$('[data-del-booking]').forEach(btn=>btn.addEventListener('click', ()=>{
+    const b = state.bookings.find(x=>x.id===btn.dataset.delBooking);
+    if(!confirm(`Delete booking from ${b.name}?`)) return;
+    state.bookings = state.bookings.filter(x=>x.id!==b.id);
+    saveState(); renderAdminShell(); toast('🗑️ Booking deleted.');
+  }));
+}
+function adminMessagesHTML(){
+  return `<h3 class="page-title">✉️ Messages & Subscribers</h3>
+  ${state.messages.map(m=>`
+    <div class="msg-item ${m.read?'':'unread'}">
+      <strong>${esc(m.name)} ${m.read?'':'<span class="status-pill status-New">New</span>'}</strong>
+      <span>${esc(m.email)}</span>
+      <p>${esc(m.text)}</p>
+      <div class="row-actions">
+        ${m.read?'':`<button type="button" class="icon-btn" data-read-msg="${esc(m.id)}">Mark read</button>`}
+        <a class="icon-btn" href="mailto:${esc(m.email)}">Reply by email</a>
+        <button type="button" class="icon-btn danger" data-del-msg="${esc(m.id)}">Delete</button>
+      </div>
+    </div>`).join('') || '<div class="panel"><p>No messages yet.</p></div>'}`;
+}
+function bindAdminMessages(){
+  $$('[data-read-msg]').forEach(b=>b.addEventListener('click', ()=>{
+    state.messages.find(m=>m.id===b.dataset.readMsg).read = true;
+    saveState(); renderAdminShell();
+  }));
+  $$('[data-del-msg]').forEach(b=>b.addEventListener('click', ()=>{
+    state.messages = state.messages.filter(m=>m.id!==b.dataset.delMsg);
+    saveState(); renderAdminShell(); toast('🗑️ Message deleted.');
+  }));
+}
+
+
+function adminSettingsHTML(){
+  const s = state.settings;
+  return `<h3 class="page-title">⚙️ Website Settings</h3>
+  <div class="panel"><h4>Contact & hero text</h4>
+    <form class="admin-form" id="settingsForm">
+      <div class="field"><label>Phone</label><input type="text" id="setPhone" value="${esc(s.phone)}"></div>
+      <div class="field"><label>Email</label><input type="email" id="setEmail" value="${esc(s.email)}"></div>
+      <div class="field full"><label>Studio address</label><input type="text" id="setAddress" value="${esc(s.address)}"></div>
+      <div class="field full"><label>Opening hours</label><input type="text" id="setHours" value="${esc(s.hours)}"></div>
+      <div class="field full"><label>Hero headline (blank = default, one line per row)</label>
+        <textarea id="setHeroTitle" rows="3" placeholder="Homes that feel warm…">${esc(s.heroTitle||'')}</textarea></div>
+      <div class="field full"><label>Hero subtitle (blank = default)</label>
+        <textarea id="setHeroSub" rows="2">${esc(s.heroSub||'')}</textarea></div>
+      <div class="full"><button class="btn btn-primary" type="submit">Save & publish to website</button></div>
+    </form></div>
+  <div class="panel"><h4>Data</h4>
+    <p style="color:var(--ink-2);margin-bottom:1rem">All admin changes save in this browser (localStorage) and show on the website immediately.</p>
+    <button type="button" class="btn btn-ghost" id="resetData">↺ Reset demo data</button>
+  </div>`;
+}
+function bindAdminSettings(){
+  $('#settingsForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    state.settings = {
+      phone:$('#setPhone').value.trim(), email:$('#setEmail').value.trim(),
+      address:$('#setAddress').value.trim(), hours:$('#setHours').value.trim(),
+      heroTitle:$('#setHeroTitle').value.trim(), heroSub:$('#setHeroSub').value.trim()
+    };
+    saveState(); applySettings();
+    toast('✅ Settings published — website-e update hoye geche!');
+  });
+  $('#resetData').addEventListener('click', ()=>{
+    if(!confirm('Reset all demo data to the original? Bookings and edits will be lost.')) return;
+    state = JSON.parse(JSON.stringify(DEFAULTS));
+    saveState(); renderAdminShell(); refreshSite();
+    toast('↺ Demo data reset.');
+  });
+}
