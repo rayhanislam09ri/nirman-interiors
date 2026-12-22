@@ -100,6 +100,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   renderReviews();
   renderBookForm();
   initChrome();
+  initChat();
   initReveal();
 });
 
@@ -370,4 +371,113 @@ function initChrome(){
     $('#newsletterEmail').value = '';
     toast('✅ Subscribed! First design note arrives next month.');
   });
+}
+
+
+const QUICK_QUESTIONS = ['💰 Price koto?','🛋️ Services ki ki?','📍 Address kothay?','📅 Booking kivabe?','⏱ Koto din lagbe?'];
+function initChat(){
+  $('#chatRoot').innerHTML = `
+    <button class="chat-fab" id="chatFab" type="button" aria-label="Open AI Assistant chat">
+      <span class="dot" aria-hidden="true"></span> 💬 <span class="label">AI Assistant</span>
+    </button>
+    <section class="chat-panel" id="chatPanel" aria-label="AI Assistant chat">
+      <div class="chat-head">
+        <span class="avatar">🤖</span>
+        <div><strong>AI Assistant</strong><span>Nirman Interiors · online</span></div>
+        <button class="chat-close" id="chatClose" type="button" aria-label="Close chat">✕</button>
+      </div>
+      <div class="chat-body" id="chatBody"></div>
+      <div class="quick-row" id="quickRow">${QUICK_QUESTIONS.map(q=>`<button type="button" class="quick-btn">${q}</button>`).join('')}</div>
+      <form class="chat-form" id="chatForm">
+        <input type="text" id="chatInput" placeholder="Ask in Bangla or English…" aria-label="Type your message" autocomplete="off">
+        <button class="chat-send" type="submit" aria-label="Send message">➤</button>
+      </form>
+    </section>`;
+  const panel = $('#chatPanel');
+  let greeted = false;
+  const toggle = open=>{
+    panel.classList.toggle('open', open);
+    if(open && !greeted){
+      greeted = true;
+      addMsg('bot', 'Assalamu alaikum! 👋 Ami Nirman Interiors-er AI Assistant.\nService, dam, somoy ba booking niye jekono proshno korun — Bangla ba English, dutotei bujhi.');
+    }
+    if(open) setTimeout(()=>$('#chatInput').focus(), 250);
+  };
+  $('#chatFab').addEventListener('click', ()=>toggle(!panel.classList.contains('open')));
+  $('#chatClose').addEventListener('click', ()=>toggle(false));
+  $$('#quickRow .quick-btn').forEach(b=>b.addEventListener('click', ()=>sendChat(b.textContent.replace(/^\S+\s/,''))));
+  $('#chatForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const v = $('#chatInput').value.trim(); if(!v) return;
+    $('#chatInput').value = ''; sendChat(v);
+  });
+}
+function addMsg(who, text){
+  const body = $('#chatBody'); if(!body) return null;
+  const div = document.createElement('div');
+  div.className = 'msg ' + who; div.textContent = text;
+  body.appendChild(div); body.scrollTop = body.scrollHeight;
+  return div;
+}
+function sendChat(text){
+  addMsg('user', text);
+  const typing = addMsg('bot', '');
+  if(typing){ typing.classList.add('typing'); typing.innerHTML = '<i></i><i></i><i></i>'; }
+  setTimeout(()=>{
+    if(typing) typing.remove();
+    addMsg('bot', chatAnswer(text));
+  }, 650 + Math.random()*450);
+}
+
+
+function chatAnswer(raw){
+  const q = ' ' + raw.toLowerCase() + ' ';
+  const has = (...words)=>words.some(w=>q.includes(w));
+  const s = state.settings;
+  // Specific service match first
+  const svc = state.services.find(x=>q.includes(x.name.toLowerCase().split(' ')[0]) && x.name.length > 3 &&
+    (q.includes('kitchen') ? x.name.includes('Kitchen') : q.includes('office') ? x.name.includes('Office') :
+     q.includes('café')||q.includes('cafe')||q.includes('restaurant') ? x.name.includes('Café') :
+     q.includes('paint')||q.includes('renovation') ? x.name.includes('Renovation') :
+     q.includes('design-only')||q.includes('design only') ? x.name.includes('Design') :
+     q.includes('home')||q.includes('flat')||q.includes('basha')||q.includes('বাসা') ? x.name.includes('Home') : false));
+  if(has('assalamu','hello','hi ','hey','হ্যালো','সালাম'))
+    return 'Wa alaikum assalam! 😊 Kemon achen? Service, dam ba booking niye ki jante chan?';
+  if(has('thank','dhonnobad','ধন্যবাদ','shukriya'))
+    return 'Apnakeo dhonnobad! 🙏 Ar kichu jante chaile bolun, nahole niche theke free consultation book kore felun.';
+  if(has('address','thikana','ঠিকানা','kothay','location','office kothay'))
+    return `Amader studio: ${s.address}.\n🕙 ${s.hours}\n📞 ${s.phone}\n✉️ ${s.email}`;
+  if(has('phone','number','call','jogajog','যোগাযোগ','mobile'))
+    return `Call korun: ${s.phone} (${s.hours}).\nEmail: ${s.email}\nChaile website thekei free consultation book korte paren — niche "Book Consultation" form ache.`;
+  if(has('booking','book','appointment','consultation','site visit','visit'))
+    return 'Booking khub shohoj! 📅\n1) Niche "Book Consultation" form-e name + mobile number din\n2) Service ar area select korun\n3) Amra 1 working day-er moddhe call kore free site visit-er somoy thik korbo.\nFirst consultation + site visit sompurno FREE.';
+  if(has('warranty','guarantee','ওয়ারেন্টি'))
+    return 'Amader sob kaj-e 2-year workmanship warranty thake. Kitchen hardware-e manufacturer warranty up to 5 years. Kono problem hole free-te thik kore dei.';
+  if(has('payment','pay','kisti','installment','advance','টাকা দিতে','payment kivabe'))
+    return 'Payment 3 dhap-e: booking-e 30% advance, kajer majhe 50%, handover-e baki 20%. Bank transfer, bKash ba card — sob chole. Quotation fixed, majhkhane dam bare na.';
+  if(has('time','somoy','সময়','koto din','kotodin','duration','lagbe','deadline','khola','open'))
+    return `Studio khola: ${s.hours}.\nKajer somoy service onujayi:\n` +
+      state.services.map(x=>`• ${x.name}: ${x.days}`).join('\n');
+  if(svc && has('dam','price','koto','cost','charge','rate','দাম','খরচ'))
+    return `${svc.icon} ${svc.name}: ${taka(svc.price)} ${svc.unit}.\n⏱ Somoy lage ${svc.days}.\nIncluded: ${(svc.includes||[]).join(', ')}.\nExact dam free site visit-er por fixed quotation-e paben.`;
+  if(has('dam','price','koto taka','cost','charge','rate','দাম','খরচ','budget'))
+    return 'Amader price list 💰\n' +
+      state.services.map(x=>`• ${x.name}: ${taka(x.price)} ${x.unit}`).join('\n') +
+      '\n\nWebsite-e Cost Estimator ache — size dile motamuti budget peye jaben. Exact fixed quotation free site visit-er por.';
+  if(has('service','ki ki','কী কী','kaj koren','offer'))
+    return 'Amra ja ja kori 🛋️\n' +
+      state.services.map(x=>`${x.icon} ${x.name} — ${taka(x.price)} ${x.unit}`).join('\n') +
+      '\n\nKono ekta niye bistarito jante chaile nam bolun!';
+  if(has('project','kaj dekha','portfolio','example','ager kaj'))
+    return 'Recent kichu kaj 🏠\n' +
+      state.projects.slice(0,5).map(p=>`• ${p.title} (${p.area}) — ${p.size.toLocaleString()} sq ft, ${taka(p.budget)}`).join('\n') +
+      '\n\nWebsite-er Projects section-e sobgulo filter kore dekhte parben.';
+  if(has('area','chattogram','sylhet','khulna','dhaka-r baire','baire kaj'))
+    return 'Amra mainly Dhaka-te kaj kori. Chattogram, Sylhet o Khulna-te boro project (office/café/full home) kori. Choto kaj hole Design-Only Package niye nijer contractor diye korate paren, amra online guide kori.';
+  if(has('kitchen','ranna','রান্না'))
+    { const k = state.services.find(x=>x.name.includes('Kitchen'));
+      return `🍳 Modular Kitchen package shuru ${taka(k.price)} theke, somoy ${k.days}.\nIncluded: ${(k.includes||[]).join(', ')}.`; }
+  if(has('admin'))
+    return 'Admin Panel website-er vitorei ache — upore dan dike boro "🔐 Admin Panel" button. (Demo password README-te deya ache.)';
+  return 'Bujhlam! 😊 Ami service, dam, somoy, address ar booking niye uttor dite pari.\nJemon jiggesh korun: "Kitchen-er dam koto?" ba "Booking kivabe korbo?"\nSorashori kotha bolte chaile call korun: ' + s.phone;
 }
