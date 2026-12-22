@@ -101,6 +101,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   renderBookForm();
   initChrome();
   initChat();
+  initAdmin();
   initReveal();
 });
 
@@ -480,4 +481,152 @@ function chatAnswer(raw){
   if(has('admin'))
     return 'Admin Panel website-er vitorei ache — upore dan dike boro "🔐 Admin Panel" button. (Demo password README-te deya ache.)';
   return 'Bujhlam! 😊 Ami service, dam, somoy, address ar booking niye uttor dite pari.\nJemon jiggesh korun: "Kitchen-er dam koto?" ba "Booking kivabe korbo?"\nSorashori kotha bolte chaile call korun: ' + s.phone;
+}
+
+
+const ADMIN_PASSWORD = 'admin123';
+let adminAuthed = false;
+function initAdmin(){
+  $('#adminRoot').innerHTML = `
+    <div class="modal-backdrop" id="adminLoginBackdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-label="Admin login">
+        <button class="modal-close" id="adminLoginClose" aria-label="Close">✕</button>
+        <div class="lock">🔐</div>
+        <h2>Admin Panel</h2>
+        <p class="sub">Nirman Interiors dashboard — inside this website.<br>Enter the admin password to continue.</p>
+        <form id="adminLoginForm" novalidate>
+          <div class="field"><label for="adminPassword">Password</label>
+            <input type="password" id="adminPassword" placeholder="Admin password" autocomplete="current-password">
+            <p class="error">Wrong password. Try again.</p></div>
+          <button class="btn btn-primary" type="submit">Open Dashboard →</button>
+        </form>
+        <div class="demo-hint">Demo password: <strong>admin123</strong></div>
+      </div>
+    </div>
+    <div class="admin-shell" id="adminShell" aria-label="Admin dashboard"></div>`;
+  const openLogin = ()=>{
+    if(adminAuthed){ openAdminShell(); return; }
+    $('#adminLoginBackdrop').classList.add('open');
+    setTimeout(()=>$('#adminPassword').focus(), 200);
+  };
+  $('#adminOpenBtn').addEventListener('click', openLogin);
+  const btn2 = $('#adminOpenBtn2'); if(btn2) btn2.addEventListener('click', openLogin);
+  $('#adminLoginClose').addEventListener('click', ()=>$('#adminLoginBackdrop').classList.remove('open'));
+  $('#adminLoginBackdrop').addEventListener('click', e=>{
+    if(e.target.id==='adminLoginBackdrop') e.currentTarget.classList.remove('open');
+  });
+  $('#adminLoginForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const input = $('#adminPassword');
+    if(input.value === ADMIN_PASSWORD){
+      adminAuthed = true;
+      input.closest('.field').classList.remove('invalid');
+      $('#adminLoginBackdrop').classList.remove('open');
+      input.value = '';
+      openAdminShell();
+      toast('👋 Welcome back, Admin!');
+    } else {
+      input.closest('.field').classList.add('invalid');
+      input.select();
+    }
+  });
+  document.addEventListener('keydown', e=>{
+    if(e.key === 'Escape'){
+      $('#adminLoginBackdrop').classList.remove('open');
+      const shell = $('#adminShell'); if(shell) shell.classList.remove('open');
+      const panel = $('#chatPanel'); if(panel) panel.classList.remove('open');
+    }
+  });
+}
+function openAdminShell(){
+  renderAdminShell();
+  $('#adminShell').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeAdminShell(){
+  $('#adminShell').classList.remove('open');
+  document.body.style.overflow = '';
+  refreshSite();
+}
+function refreshSite(){
+  applySettings();
+  if(typeof renderServices === 'function') renderServices();
+  if(typeof renderProjectFilters === 'function'){ renderProjectFilters(); renderProjects(); }
+  if(typeof renderEstimator === 'function') renderEstimator();
+  if(typeof renderBookForm === 'function') renderBookForm();
+}
+
+
+let adminTab = 'overview';
+const ADMIN_TABS = [
+  ['overview','📊','Overview'],['projects','🏠','Projects'],['services','🛋️','Services'],
+  ['bookings','📅','Bookings'],['messages','✉️','Messages'],['settings','⚙️','Settings']
+];
+function renderAdminShell(){
+  const newBookings = state.bookings.filter(b=>b.status==='New').length;
+  const unread = state.messages.filter(m=>!m.read).length;
+  $('#adminShell').innerHTML = `
+    <div class="admin-top">
+      <span class="logo-mark" aria-hidden="true">N</span>
+      <h2>Nirman Interiors</h2><span class="badge">Admin Panel</span>
+      <div class="spacer"></div>
+      <button type="button" id="adminViewSite">🌐 View Website</button>
+      <button type="button" id="adminLogout">Log out</button>
+    </div>
+    <div class="admin-body">
+      <nav class="admin-side" aria-label="Admin sections">
+        ${ADMIN_TABS.map(([key,icon,label])=>`
+          <button type="button" class="admin-tab ${adminTab===key?'active':''}" data-tab="${key}">
+            ${icon} ${label}
+            ${key==='bookings'&&newBookings?`<span class="count">${newBookings}</span>`:''}
+            ${key==='messages'&&unread?`<span class="count">${unread}</span>`:''}
+          </button>`).join('')}
+      </nav>
+      <div class="admin-main" id="adminMain"></div>
+    </div>`;
+  $$('#adminShell .admin-tab').forEach(b=>b.addEventListener('click', ()=>{
+    adminTab = b.dataset.tab; renderAdminShell();
+  }));
+  $('#adminViewSite').addEventListener('click', closeAdminShell);
+  $('#adminLogout').addEventListener('click', ()=>{
+    adminAuthed = false; closeAdminShell(); toast('Logged out. See you soon!');
+  });
+  renderAdminTab();
+}
+function renderAdminTab(){
+  const main = $('#adminMain'); if(!main) return;
+  if(adminTab==='overview') main.innerHTML = adminOverviewHTML(), bindAdminOverview();
+  else if(adminTab==='projects') main.innerHTML = adminProjectsHTML(), bindAdminProjects();
+  else if(adminTab==='services') main.innerHTML = adminServicesHTML(), bindAdminServices();
+  else if(adminTab==='bookings') main.innerHTML = adminBookingsHTML(), bindAdminBookings();
+  else if(adminTab==='messages') main.innerHTML = adminMessagesHTML(), bindAdminMessages();
+  else if(adminTab==='settings') main.innerHTML = adminSettingsHTML(), bindAdminSettings();
+}
+function adminOverviewHTML(){
+  const pipeline = state.bookings.filter(b=>b.status!=='Cancelled').length;
+  const avgBudget = state.projects.length
+    ? Math.round(state.projects.reduce((a,p)=>a+Number(p.budget||0),0)/state.projects.length) : 0;
+  const byType = {};
+  state.projects.forEach(p=>byType[p.type]=(byType[p.type]||0)+1);
+  const max = Math.max(1, ...Object.values(byType));
+  return `<h3 class="page-title">📊 Overview</h3>
+    <div class="stat-grid">
+      <div class="stat-card"><span class="icon">🏠</span><strong>${state.projects.length}</strong><span>Projects on website</span></div>
+      <div class="stat-card"><span class="icon">🛋️</span><strong>${state.services.length}</strong><span>Services offered</span></div>
+      <div class="stat-card"><span class="icon">📅</span><strong>${pipeline}</strong><span>Consultation bookings</span></div>
+      <div class="stat-card"><span class="icon">💰</span><strong>${taka(avgBudget)}</strong><span>Average project budget</span></div>
+    </div>
+    <div class="panel"><h4>Projects by type</h4>
+      ${Object.entries(byType).map(([t,n])=>`
+        <div class="bar-row"><span>${esc(t)}</span><div class="bar"><i style="width:${n/max*100}%"></i></div><span>${n}</span></div>`).join('') || '<p>No projects yet.</p>'}
+    </div>
+    <div class="panel"><h4>Latest bookings</h4>
+      ${state.bookings.slice(0,4).map(b=>`<p style="padding:.45rem 0;border-bottom:1px dashed var(--line)">
+        <strong>${esc(b.name)}</strong> — ${esc(b.service)} · ${esc(b.area)} · <span class="status-pill status-${esc(b.status)}">${esc(b.status)}</span></p>`).join('') || '<p>No bookings yet.</p>'}
+      <button type="button" class="btn btn-ghost" id="goBookings" style="margin-top:1rem">Manage bookings →</button>
+    </div>`;
+}
+function bindAdminOverview(){
+  const b = $('#goBookings');
+  if(b) b.addEventListener('click', ()=>{ adminTab='bookings'; renderAdminShell(); });
 }
