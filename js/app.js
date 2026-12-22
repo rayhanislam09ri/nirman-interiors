@@ -630,3 +630,126 @@ function bindAdminOverview(){
   const b = $('#goBookings');
   if(b) b.addEventListener('click', ()=>{ adminTab='bookings'; renderAdminShell(); });
 }
+
+
+let editingProjectId = null;
+function adminProjectsHTML(){
+  const p = state.projects.find(x=>x.id===editingProjectId) || {};
+  return `<h3 class="page-title">🏠 Projects</h3>
+  <div class="panel"><h4>${editingProjectId?'Edit project':'Add new project'}</h4>
+    <form class="admin-form" id="projectForm">
+      <div class="field"><label>Title *</label><input type="text" id="pfTitle" value="${esc(p.title||'')}" placeholder="e.g. Sunlit Family Flat"></div>
+      <div class="field"><label>Area *</label><input type="text" id="pfArea" value="${esc(p.area||'')}" placeholder="e.g. Dhanmondi"></div>
+      <div class="field"><label>Type</label><select id="pfType">
+        ${['Home','Office','Café'].map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><label>Size (sq ft)</label><input type="number" id="pfSize" min="50" value="${p.size||1000}"></div>
+      <div class="field"><label>Budget (৳)</label><input type="number" id="pfBudget" min="0" step="10000" value="${p.budget||1000000}"></div>
+      <div class="field"><label>Timeline (weeks)</label><input type="number" id="pfWeeks" min="1" value="${p.weeks||8}"></div>
+      <div class="field full"><label>Description</label><textarea id="pfDesc" rows="2" placeholder="One warm line about this space…">${esc(p.desc||'')}</textarea></div>
+      <div class="full" style="display:flex;gap:.7rem;flex-wrap:wrap">
+        <button class="btn btn-primary" type="submit">${editingProjectId?'Save changes':'Add project'}</button>
+        ${editingProjectId?'<button class="btn btn-ghost" type="button" id="pfCancel">Cancel edit</button>':''}
+      </div>
+    </form></div>
+  <div class="panel"><h4>All projects (${state.projects.length})</h4><div class="table-wrap"><table>
+    <thead><tr><th>Project</th><th>Area</th><th>Type</th><th>Size</th><th>Budget</th><th>Actions</th></tr></thead>
+    <tbody>${state.projects.map(x=>`<tr>
+      <td><strong>${esc(x.title)}</strong></td><td>${esc(x.area)}</td><td>${esc(x.type)}</td>
+      <td>${Number(x.size).toLocaleString()} sq ft</td><td>${taka(x.budget)}</td>
+      <td><div class="row-actions">
+        <button type="button" class="icon-btn" data-edit-project="${esc(x.id)}">Edit</button>
+        <button type="button" class="icon-btn danger" data-del-project="${esc(x.id)}">Delete</button>
+      </div></td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function bindAdminProjects(){
+  $('#projectForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const title = $('#pfTitle').value.trim(), area = $('#pfArea').value.trim();
+    if(!title || !area){ toast('Title and area are required.'); return; }
+    const data = { title, area, type:$('#pfType').value,
+      size:Number($('#pfSize').value)||0, budget:Number($('#pfBudget').value)||0,
+      weeks:Number($('#pfWeeks').value)||1, desc:$('#pfDesc').value.trim() };
+    if(editingProjectId){
+      Object.assign(state.projects.find(x=>x.id===editingProjectId), data);
+      toast('✅ Project updated — website-e dekha jacche.');
+    } else {
+      state.projects.unshift({id:'p'+Date.now(), hue:Math.floor(Math.random()*360), ...data});
+      toast('✅ Project added to website!');
+    }
+    editingProjectId = null; saveState(); renderAdminShell();
+  });
+  const cancel = $('#pfCancel');
+  if(cancel) cancel.addEventListener('click', ()=>{ editingProjectId=null; renderAdminShell(); });
+  $$('[data-edit-project]').forEach(b=>b.addEventListener('click', ()=>{
+    editingProjectId = b.dataset.editProject; renderAdminShell();
+    $('#adminMain').scrollTop = 0;
+  }));
+  $$('[data-del-project]').forEach(b=>b.addEventListener('click', ()=>{
+    const proj = state.projects.find(x=>x.id===b.dataset.delProject);
+    if(!confirm(`Delete "${proj.title}" from the website?`)) return;
+    state.projects = state.projects.filter(x=>x.id!==proj.id);
+    if(editingProjectId===proj.id) editingProjectId = null;
+    saveState(); renderAdminShell(); toast('🗑️ Project deleted.');
+  }));
+}
+
+
+let editingServiceId = null;
+function adminServicesHTML(){
+  const s = state.services.find(x=>x.id===editingServiceId) || {};
+  return `<h3 class="page-title">🛋️ Services</h3>
+  <div class="panel"><h4>${editingServiceId?'Edit service':'Add new service'}</h4>
+    <form class="admin-form" id="serviceForm">
+      <div class="field"><label>Icon (emoji)</label><input type="text" id="sfIcon" value="${esc(s.icon||'✨')}" maxlength="4"></div>
+      <div class="field"><label>Service name *</label><input type="text" id="sfName" value="${esc(s.name||'')}" placeholder="e.g. Modular Kitchen"></div>
+      <div class="field"><label>Price (৳)</label><input type="number" id="sfPrice" min="0" value="${s.price||50000}"></div>
+      <div class="field"><label>Price unit</label><select id="sfUnit">
+        ${['per sq ft','starting package','per room package'].map(u=>`<option ${s.unit===u?'selected':''}>${u}</option>`).join('')}</select></div>
+      <div class="field"><label>Timeline</label><input type="text" id="sfDays" value="${esc(s.days||'14–21 days')}"></div>
+      <div class="field"><label>Includes (comma separated)</label><input type="text" id="sfIncludes" value="${esc((s.includes||[]).join(', '))}"></div>
+      <div class="field full"><label>Description</label><textarea id="sfDesc" rows="2">${esc(s.desc||'')}</textarea></div>
+      <div class="full" style="display:flex;gap:.7rem;flex-wrap:wrap">
+        <button class="btn btn-primary" type="submit">${editingServiceId?'Save changes':'Add service'}</button>
+        ${editingServiceId?'<button class="btn btn-ghost" type="button" id="sfCancel">Cancel edit</button>':''}
+      </div>
+    </form></div>
+  <div class="panel"><h4>All services (${state.services.length})</h4><div class="table-wrap"><table>
+    <thead><tr><th>Service</th><th>Price</th><th>Timeline</th><th>Actions</th></tr></thead>
+    <tbody>${state.services.map(x=>`<tr>
+      <td><strong>${esc(x.icon)} ${esc(x.name)}</strong></td><td>${taka(x.price)} ${esc(x.unit)}</td><td>${esc(x.days)}</td>
+      <td><div class="row-actions">
+        <button type="button" class="icon-btn" data-edit-service="${esc(x.id)}">Edit</button>
+        <button type="button" class="icon-btn danger" data-del-service="${esc(x.id)}">Delete</button>
+      </div></td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function bindAdminServices(){
+  $('#serviceForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const name = $('#sfName').value.trim();
+    if(!name){ toast('Service name is required.'); return; }
+    const data = { icon:$('#sfIcon').value.trim()||'✨', name,
+      price:Number($('#sfPrice').value)||0, unit:$('#sfUnit').value,
+      days:$('#sfDays').value.trim(), desc:$('#sfDesc').value.trim(),
+      includes:$('#sfIncludes').value.split(',').map(x=>x.trim()).filter(Boolean) };
+    if(editingServiceId){
+      Object.assign(state.services.find(x=>x.id===editingServiceId), data);
+      toast('✅ Service updated.');
+    } else {
+      state.services.push({id:'s'+Date.now(), ...data});
+      toast('✅ Service added to website!');
+    }
+    editingServiceId = null; saveState(); renderAdminShell();
+  });
+  const cancel = $('#sfCancel');
+  if(cancel) cancel.addEventListener('click', ()=>{ editingServiceId=null; renderAdminShell(); });
+  $$('[data-edit-service]').forEach(b=>b.addEventListener('click', ()=>{
+    editingServiceId = b.dataset.editService; renderAdminShell(); $('#adminMain').scrollTop = 0;
+  }));
+  $$('[data-del-service]').forEach(b=>b.addEventListener('click', ()=>{
+    const svc = state.services.find(x=>x.id===b.dataset.delService);
+    if(!confirm(`Delete "${svc.name}" service?`)) return;
+    state.services = state.services.filter(x=>x.id!==svc.id);
+    if(editingServiceId===svc.id) editingServiceId = null;
+    saveState(); renderAdminShell(); toast('🗑️ Service deleted.');
+  }));
+}
