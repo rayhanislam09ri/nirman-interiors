@@ -95,6 +95,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   renderHeroStats();
   renderServices();
   initProjects();
+  renderEstimator();
   initReveal();
 });
 
@@ -185,4 +186,59 @@ function openProject(id){
 function initProjects(){
   renderProjectFilters(); renderProjects();
   $('#projectSearch').addEventListener('input', renderProjects);
+}
+
+
+const FINISHES = [
+  {key:'essential', name:'Essential', note:'Smart & simple', mult:1},
+  {key:'premium', name:'Premium', note:'Most popular', mult:1.45},
+  {key:'luxury', name:'Luxury', note:'Finest materials', mult:2.1}
+];
+let finishKey = 'premium';
+function renderEstimator(){
+  const perSqft = state.services.filter(s=>/per sq ft/.test(s.unit));
+  $('#estimatorBox').innerHTML = `
+    <div>
+      <div class="field"><label for="estService">Project type</label>
+        <select id="estService">${perSqft.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} — ${taka(s.price)}/sq ft</option>`).join('')}</select></div>
+      <div class="field"><label for="estSize">Space size: <span class="range-val" id="estSizeVal">1,200 sq ft</span></label>
+        <input type="range" id="estSize" min="200" max="5000" step="50" value="1200">
+        <p class="hint">Drag to match your flat or office size.</p></div>
+      <div class="field"><label>Finish level</label>
+        <div class="finish-row">${FINISHES.map(f=>`<button type="button" class="finish-btn ${f.key===finishKey?'active':''}" data-finish="${f.key}">${f.name}<small>${f.note}</small></button>`).join('')}</div></div>
+      <div class="field"><label for="estRooms">Rooms / zones included</label>
+        <input type="number" id="estRooms" min="1" max="20" value="4"></div>
+    </div>
+    <div class="estimate-result" aria-live="polite">
+      <span class="label">Estimated budget</span>
+      <div class="estimate-total" id="estTotal">—</div>
+      <div class="estimate-lines" id="estLines"></div>
+      <a class="btn btn-primary" href="#book">Get exact quotation →</a>
+      <p style="font-size:.82rem;color:#cbb99f;margin-top:.9rem">Ballpark only. Site visit + measurement gives a fixed written quotation — free.</p>
+    </div>`;
+  const update = ()=>{
+    const svc = state.services.find(s=>s.id===$('#estService').value) || perSqft[0];
+    const size = Number($('#estSize').value);
+    const rooms = Math.max(1, Number($('#estRooms').value)||1);
+    const fin = FINISHES.find(f=>f.key===finishKey);
+    $('#estSizeVal').textContent = size.toLocaleString() + ' sq ft';
+    const base = svc.price * size;
+    const finishCost = base * (fin.mult - 1);
+    const designFee = Math.round(base * 0.06);
+    const total = Math.round((base + finishCost + designFee) / 1000) * 1000;
+    $('#estTotal').textContent = taka(total);
+    $('#estLines').innerHTML = `
+      <div><span>${esc(svc.name)} (${size.toLocaleString()} sq ft)</span><strong>${taka(base)}</strong></div>
+      <div><span>${fin.name} finish upgrade</span><strong>${taka(Math.round(finishCost))}</strong></div>
+      <div><span>Design & supervision (6%)</span><strong>${taka(designFee)}</strong></div>
+      <div><span>Rooms / zones</span><strong>${rooms}</strong></div>
+      <div><span>Typical timeline</span><strong>${esc(svc.days)}</strong></div>`;
+  };
+  ['estService','estSize','estRooms'].forEach(id=>$('#'+id).addEventListener('input', update));
+  $$('[data-finish]').forEach(b=>b.addEventListener('click',()=>{
+    finishKey = b.dataset.finish;
+    $$('[data-finish]').forEach(x=>x.classList.toggle('active', x===b));
+    update();
+  }));
+  update();
 }
