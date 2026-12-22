@@ -362,3 +362,11 @@ select.status-select{border:1.5px solid var(--line);border-radius:10px;padding:.
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
   .reveal{opacity:1;transform:none}
 }
+
+
+@media print{
+  .header,.topbar,.chat-fab,.to-top,.footer .newsletter,.marquee{display:none !important}
+  body{background:#fff}
+  .section{padding:1.5rem 0}
+}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
