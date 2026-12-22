@@ -98,6 +98,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
   renderEstimator();
   renderProcess();
   renderReviews();
+  renderBookForm();
+  initChrome();
   initReveal();
 });
 
@@ -294,4 +296,78 @@ function renderReviews(){
     });
   });
   initReveal();
+}
+
+
+function renderBookForm(){
+  const today = new Date().toISOString().slice(0,10);
+  $('#bookForm').innerHTML = `
+    <div class="form-grid">
+      <div class="field"><label for="bookName">Your name *</label>
+        <input type="text" id="bookName" placeholder="e.g. Farhana Rahman" autocomplete="name">
+        <p class="error">Please write your name.</p></div>
+      <div class="field"><label for="bookPhone">Mobile number *</label>
+        <input type="tel" id="bookPhone" placeholder="01XXXXXXXXX" autocomplete="tel">
+        <p class="error">Enter a valid Bangladeshi mobile number (01…). </p></div>
+      <div class="field"><label for="bookService">Service needed</label>
+        <select id="bookService">${state.services.map(s=>`<option>${esc(s.name)}</option>`).join('')}<option>Not sure yet</option></select></div>
+      <div class="field"><label for="bookArea">Area</label>
+        <input type="text" id="bookArea" placeholder="e.g. Dhanmondi"></div>
+      <div class="field full"><label for="bookDate">Preferred site-visit date</label>
+        <input type="date" id="bookDate" min="${today}"></div>
+      <div class="field full"><label for="bookNote">About your space</label>
+        <textarea id="bookNote" rows="3" placeholder="Flat size, rooms, budget idea, deadline…"></textarea></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Request Free Consultation →</button>
+    <p class="form-note">We call back within one working day. No spam, no obligation.</p>`;
+  $('#bookForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const name = $('#bookName'), phone = $('#bookPhone');
+    let ok = true;
+    const mark = (input, valid)=>{ input.closest('.field').classList.toggle('invalid', !valid); if(!valid) ok=false; };
+    mark(name, name.value.trim().length >= 2);
+    mark(phone, /^01[3-9]\d{8}$/.test(phone.value.replace(/[\s-]/g,'')));
+    if(!ok){ toast('Please fix the highlighted fields.'); return; }
+    const booking = {
+      id:'b'+Date.now(), name:name.value.trim(), phone:phone.value.trim(),
+      service:$('#bookService').value, area:$('#bookArea').value.trim()||'—',
+      date:$('#bookDate').value||'Flexible', note:$('#bookNote').value.trim(), status:'New'
+    };
+    state.bookings.unshift(booking); saveState();
+    $('#bookForm').innerHTML = `<div class="success-box">
+      <div class="big">🎉</div><h3>Thank you, ${esc(booking.name.split(' ')[0])}!</h3>
+      <p>Your <strong>${esc(booking.service)}</strong> consultation request is saved.<br>
+      We will call <strong>${esc(booking.phone)}</strong> within one working day to fix the site visit.</p>
+      <button type="button" class="btn btn-ghost" id="bookAgain">Book another consultation</button></div>`;
+    $('#bookAgain').addEventListener('click', renderBookForm);
+    toast('✅ Consultation request received!');
+  });
+}
+
+
+function initChrome(){
+  const header = $('#header'), toTop = $('#toTop');
+  addEventListener('scroll', ()=>{
+    header.classList.toggle('scrolled', scrollY > 10);
+    toTop.classList.toggle('show', scrollY > 600);
+  }, {passive:true});
+  toTop.addEventListener('click', ()=>scrollTo({top:0, behavior:'smooth'}));
+  const nav = $('#nav'), menuBtn = $('#menuBtn');
+  menuBtn.addEventListener('click', ()=>{
+    const open = nav.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded', open);
+    menuBtn.textContent = open ? '✕' : '☰';
+  });
+  $$('#nav a').forEach(a=>a.addEventListener('click', ()=>{
+    nav.classList.remove('open'); menuBtn.textContent='☰'; menuBtn.setAttribute('aria-expanded','false');
+  }));
+  $('#newsletterForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const email = $('#newsletterEmail').value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast('Please enter a valid email address.'); return; }
+    state.messages.unshift({id:'m'+Date.now(), name:'Newsletter subscriber', email, text:'Subscribed to monthly design notes.', read:false});
+    saveState();
+    $('#newsletterEmail').value = '';
+    toast('✅ Subscribed! First design note arrives next month.');
+  });
 }
